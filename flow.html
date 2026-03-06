@@ -458,10 +458,10 @@
 <script src="demo_mode.js"></script>
 <script>
 // ★ v7.1: Non-blocking Supabase loader (fixes Chrome document.write warning)
+// ELKY CHANGE: Previously: var src = window.location.protocol === 'file:' ? 'supabase-js-local.js' : 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2';
+// Reason: supabase-js-local.js is not in the repo; file:// tried to load it and 404'd. Always use CDN so the app runs locally and when served.
 (function() {
-    var src = window.location.protocol === 'file:'
-        ? 'supabase-js-local.js'
-        : 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2';
+    var src = 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2';
     var s = document.createElement('script');
     s.src = src;
     s.onload = function() {
@@ -750,6 +750,8 @@ function showTab(id) {
     <script>
   window.va = window.va || function () { (window.vaq = window.vaq || []).push(arguments); };
 </script>
-<script defer src="/_vercel/insights/script.js"></script>
+<!-- ELKY CHANGE: Previously: <script defer src="/_vercel/insights/script.js"></script> -->
+<!-- Reason: /_vercel/insights/script.js only exists on Vercel; locally it 404s. Load it only when hostname is vercel.app so local run has no failed script. -->
+<script>if (window.location.hostname === 'vercel.app' || (window.location.hostname && window.location.hostname.endsWith('.vercel.app'))) { var s=document.createElement('script'); s.src='/_vercel/insights/script.js'; s.defer=true; document.body.appendChild(s); }</script>
 </body>
 </html>

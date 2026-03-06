@@ -1084,11 +1084,9 @@
 <script src="offline_data.js" onerror=""></script>
 <script src="demo_mode.js"></script>
     <script>
-if (window.location.protocol === 'file:') {
-    document.write('<script src="supabase-js-local.js"><\/script>');
-} else {
-    document.write('<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"><\/script>');
-}
+// ELKY CHANGE: Previously: if (window.location.protocol === 'file:') { document.write('<script src="supabase-js-local.js"><\/script>'); } else { document.write('<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"><\/script>'); }
+// Reason: supabase-js-local.js is not in the repo; loading it on file:// caused 404 and broke the app. Always use CDN so the app runs locally and when served.
+document.write('<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"><\/script>');
 </script>
 <script src="supabase_client.js"></script>
 <script src="campistry_security.js"></script>
@@ -1097,6 +1095,8 @@ if (window.location.protocol === 'file:') {
     <script>
   window.va = window.va || function () { (window.vaq = window.vaq || []).push(arguments); };
 </script>
-<script defer src="/_vercel/insights/script.js"></script>
+<!-- ELKY CHANGE: Previously: <script defer src="/_vercel/insights/script.js"></script> -->
+<!-- Reason: /_vercel/insights/script.js only exists on Vercel; locally it 404s. Load it only when hostname is vercel.app so local run has no failed script. -->
+<script>if (window.location.hostname === 'vercel.app' || (window.location.hostname && window.location.hostname.endsWith('.vercel.app'))) { var s=document.createElement('script'); s.src='/_vercel/insights/script.js'; s.defer=true; document.body.appendChild(s); }</script>
 </body>
 </html>

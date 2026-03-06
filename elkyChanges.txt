@@ -1,0 +1,152 @@
+================================================================================
+ELKY CHANGES — List of all changes and locations
+================================================================================
+Purpose: Fix errors that prevented the app from running locally (missing
+supabase-js-local.js, Vercel script 404 when not deployed).
+================================================================================
+
+FILE: index.html
+--------------------------------------------------------------------------------
+
+1. Location: Script block ~lines 580–584 (Supabase loader)
+
+   PREVIOUS:
+   if (window.location.protocol === 'file:') {
+       document.write('<script src="supabase-js-local.js"><\/script>');
+   } else {
+       document.write('<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"><\/script>');
+   }
+
+   CURRENT:
+   document.write('<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"><\/script>');
+
+   Reason: supabase-js-local.js is not in the repo. When opening the app via
+   file://, the script tried to load it and got 404, so the Supabase client
+   never initialized and the app broke. Always using the CDN lets the app run
+   both when opened as a file and when served over HTTP.
+
+
+2. Location: End of body ~lines 592–594 (Vercel insights script)
+
+   PREVIOUS:
+   <script defer src="/_vercel/insights/script.js"></script>
+
+   CURRENT:
+   Conditional injection: the script is only added when hostname is
+   'vercel.app' or ends with '.vercel.app'.
+
+   Reason: /_vercel/insights/script.js exists only on Vercel. When running
+   locally (file:// or a local server), the browser requested that path and
+   got 404. Loading it only on Vercel hostnames avoids the failed request
+   when running locally.
+
+
+================================================================================
+
+FILE: dashboard.html
+--------------------------------------------------------------------------------
+
+1. Location: Script block ~lines 272–276 (Supabase loader)
+
+   PREVIOUS:
+   if (window.location.protocol === 'file:') {
+       document.write('<script src="supabase-js-local.js"><\/script>');
+   } else {
+       document.write('<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"><\/script>');
+   }
+
+   CURRENT:
+   document.write('<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"><\/script>');
+
+   Reason: Same as index.html — supabase-js-local.js is missing; always use
+   CDN so the app runs locally and when served.
+
+
+2. Location: End of body ~lines 313–314 (Vercel insights script)
+
+   PREVIOUS:
+   <script defer src="/_vercel/insights/script.js"></script>
+
+   CURRENT:
+   Conditional injection when hostname is vercel.app or *.vercel.app.
+
+   Reason: Same as index.html — avoid 404 when running locally.
+
+
+================================================================================
+
+FILE: campistry_me.html
+--------------------------------------------------------------------------------
+
+1. Location: Script block ~lines 1086–1090 (Supabase loader)
+
+   PREVIOUS:
+   if (window.location.protocol === 'file:') {
+       document.write('<script src="supabase-js-local.js"><\/script>');
+   } else {
+       document.write('<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"><\/script>');
+   }
+
+   CURRENT:
+   document.write('<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"><\/script>');
+
+   Reason: Same as index.html — supabase-js-local.js is missing; always use
+   CDN so the app runs locally and when served.
+
+
+2. Location: End of body ~lines 1099–1100 (Vercel insights script)
+
+   PREVIOUS:
+   <script defer src="/_vercel/insights/script.js"></script>
+
+   CURRENT:
+   Conditional injection when hostname is vercel.app or *.vercel.app.
+
+   Reason: Same as index.html — avoid 404 when running locally.
+
+
+================================================================================
+
+FILE: flow.html
+--------------------------------------------------------------------------------
+
+1. Location: Inside Supabase loader IIFE ~lines 461–462 (src variable)
+
+   PREVIOUS:
+   var src = window.location.protocol === 'file:'
+       ? 'supabase-js-local.js'
+       : 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2';
+
+   CURRENT:
+   var src = 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2';
+
+   Reason: supabase-js-local.js is not in the repo. For file:// the loader
+   tried to load it and 404'd. Always using the CDN URL lets the app run
+   locally and when served.
+
+
+2. Location: End of body ~lines 752–753 (Vercel insights script)
+
+   PREVIOUS:
+   <script defer src="/_vercel/insights/script.js"></script>
+
+   CURRENT:
+   Conditional injection when hostname is vercel.app or *.vercel.app.
+
+   Reason: Same as index.html — avoid 404 when running locally.
+
+
+================================================================================
+SUMMARY
+================================================================================
+
+Files modified: 4 (index.html, dashboard.html, campistry_me.html, flow.html)
+
+Change types:
+  A) Supabase loader: always load from CDN instead of supabase-js-local.js
+     (file missing in repo; caused 404 and broken app on file://).
+  B) Vercel script: load /_vercel/insights/script.js only when hostname
+     is vercel.app or *.vercel.app (avoids 404 when running locally).
+
+Each changed spot in the code has an "ELKY CHANGE" comment above it with
+the previous line(s) and a short reason for the change.
