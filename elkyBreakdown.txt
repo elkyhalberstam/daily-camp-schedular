@@ -1,0 +1,660 @@
+================================================================================
+CAMPISTRY — PROJECT BREAKDOWN (elkyBreakdown.txt)
+================================================================================
+Organized list of all files: name, language, purpose. For JavaScript files:
+every function with its purpose, definition line number, and call count.
+
+Line   = line number where the function is defined in that file.
+Called = number of times the function is invoked (matches "functionName(" in
+         .js/.html; minus 1 for the definition). Same name in other files
+         counts too, so common names (e.g. log) can show high numbers.
+================================================================================
+
+--------------------------------------------------------------------------------
+PROJECT OVERVIEW
+--------------------------------------------------------------------------------
+Campistry is a smart camp management web app. It uses HTML/CSS/JS on the
+front end and Supabase for auth and data. Key areas: landing/auth, dashboard,
+scheduler (Flow), camper view (Me), RBAC, and offline/demo mode.
+
+--------------------------------------------------------------------------------
+HTML FILES
+--------------------------------------------------------------------------------
+
+index.html
+  Language: HTML
+  Purpose: Landing page and marketing. Sign in / sign up modals, promo banner,
+  navigation to Dashboard and Flow. Loads landing.css, landing.js, supabase
+  client, campistry_security. Entry point for unauthenticated users.
+
+dashboard.html
+  Language: HTML
+  Purpose: User dashboard after login. Camp profile, role badge, edit camp
+  name/address, change password, team/invites, stats. Loads dashboard.css,
+  dashboard.js, access_control, trial_guard.
+
+flow.html
+  Language: HTML
+  Purpose: Main scheduler UI (Campistry Flow). Date picker, divisions, daily
+  schedule grid. Loads design-system.css, styles.css, many scheduler and
+  supabase scripts. Auth gate before showing app.
+
+campistry_me.html
+  Language: HTML
+  Purpose: Camper-facing view (Campistry Me). Read-only schedule by bunk/group.
+  Loads campistry_me.js, trial_guard, supabase client.
+
+invite.html
+  Language: HTML
+  Purpose: Invite acceptance page for team members (invite links).
+
+--------------------------------------------------------------------------------
+CSS FILES
+--------------------------------------------------------------------------------
+
+landing.css
+  Language: CSS
+  Purpose: Styles for landing page (hero, nav, sections, auth modals, buttons).
+
+dashboard.css
+  Language: CSS
+  Purpose: Styles for dashboard (profile, forms, team section, role badge).
+
+styles.css
+  Language: CSS
+  Purpose: Global and Flow app styles (grid, schedule, tabs, modals).
+
+design-system.css
+  Language: CSS
+  Purpose: Design tokens and shared components (colors, typography, spacing).
+
+mobile-responsive.css
+  Language: CSS
+  Purpose: Responsive layout and touch targets for mobile/tablet.
+
+--------------------------------------------------------------------------------
+JAVASCRIPT FILES — CORE / AUTH / SUPABASE
+--------------------------------------------------------------------------------
+
+supabase_client.js
+  Language: JavaScript
+  Purpose: Single source of truth for Supabase connection. Client init, auth
+  state, camp ID / user ID caching, role detection (owner/admin/scheduler/
+  viewer), ready promise. Exposes window.CampistryDB and window.supabase.
+
+  Functions:
+    log (Line: 75, Called: 2286 times) — Debug logging when CONFIG.DEBUG is true
+    logError (Line: 81, Called: 89 times) — Console error logging
+    initClient (Line: 89, Called: 2 times) — Create Supabase client (URL + anon key)
+    cacheValues (Line: 314, Called: 4 times) — Persist campId, userId, role to localStorage
+    clearCache (Line: 322, Called: 1 times) — Clear persisted auth/camp cache
+    onAuthChange (Line: 344, Called: 0 times) — Register callback for auth state changes
+    notifyAuthChange (Line: 354, Called: 3 times) — Notify all registered auth callbacks
+    getClient (Line: 368, Called: 12 times) — Return Supabase client instance
+    getCampId (Line: 372, Called: 27 times) — Return current camp ID (from session/cache)
+    getUserId (Line: 388, Called: 5 times) — Return current user ID
+    getSession (Line: 392, Called: 18 times) — Return current auth session
+    getRole (Line: 398, Called: 12 times) — Return current role (fail-closed to viewer if not verified)
+    isRoleVerified (Line: 411, Called: 2 times) — Whether role was confirmed from DB
+    isOwner (Line: 415, Called: 6 times) — True if role is owner
+    isAdmin (Line: 419, Called: 5 times) — True if role is admin
+    isTeamMember (Line: 423, Called: 2 times) — True if user is team member of camp
+    isAuthenticated (Line: 428, Called: 0 times) — True if valid session exists
+    isInitialized (Line: 432, Called: 6 times) — True when client and role are ready
+    (plus internal helpers for refresh, membership resolution, etc.)
+
+campistry_security.js
+  Language: JavaScript
+  Purpose: Client-side security layer (XSS, rate limiting, CSRF, validation,
+  session security, localStorage integrity, clickjacking/open redirect
+  prevention, brute-force protection). Load after supabase_client.js.
+
+  Functions: (many internal; exports via behavior)
+    Rate limiting, auth attempt tracking, session timeout, fingerprint check,
+    input sanitization, DOM mutation monitoring, allowed redirect/script checks.
+
+demo_mode.js
+  Language: JavaScript
+  Purpose: Offline demo mode for expo/presentations. Mock Supabase client
+  routes all cloud ops to localStorage. Activated by ?demo=true or file://
+  or enableDemoMode(). Creates window.CampistryDB mock when active.
+
+  Functions: (IIFE; when demo active)
+    Mock createClient, auth, from(), storage; enableDemoMode(),
+    disableDemoMode().
+
+offline_data.js
+  Language: JavaScript (data)
+  Purpose: Sets window.__OFFLINE_DATA__ with default globalSettings (bunks,
+  divisions, etc.) for offline/demo or fallback when cloud unavailable. No
+  functions; single assignment.
+
+--------------------------------------------------------------------------------
+JAVASCRIPT FILES — RBAC / ACCESS / PERMISSIONS
+--------------------------------------------------------------------------------
+
+access_control.js
+  Language: JavaScript
+  Purpose: Role-based access control (multi-tenant). Session cache for fast
+  init; role verification from DB; permission checks for divisions, bunks,
+  invite, team, print, setup, generation. Exposes AccessControl API.
+
+  Functions:
+    debugLog (Line: 99, Called: 29 times) — Debug logging when DEBUG is true
+    tryRestoreFromCache (Line: 111, Called: 1 times) — Restore RBAC from sessionStorage (TTL check)
+    setupDivisionChangeObserver (Line: 373, Called: 1 times) — Watch for subdivision/division changes
+    setupMembershipSubscription (Line: 403, Called: 1 times) — Supabase subscription for membership changes
+    getCampId (Line: 561, Called: 27 times) — Current camp ID
+    calculateEditableDivisions (Line: 632, Called: 11 times) — Compute divisions user can edit from subs/assignments
+    showNoAccessWarning (Line: 698, Called: 1 times) — Show XSS-safe no-access message
+    canEditDivision (Line: 768, Called: 35 times) — True if user can edit division
+    canEditBunk (Line: 776, Called: 16 times) — True if user can edit bunk
+    getDivisionForBunk (Line: 791, Called: 54 times) — Division name for a bunk
+    canInviteUsers (Line: 806, Called: 3 times) — True if can invite
+    canManageSubdivisions (Line: 811, Called: 2 times) — True if can manage subdivisions
+    canManageTeam (Line: 816, Called: 4 times) — True if can manage team
+    canDeleteCampData (Line: 821, Called: 2 times) — True if can delete camp data (admin/owner)
+    canEraseData (Line: 827, Called: 6 times) — True if can erase data (admin/owner)
+    canEraseAllCampData (Line: 834, Called: 3 times) — True if owner-only nuclear erase
+    canEditPrintTemplates (Line: 843, Called: 2 times) — True if can edit print templates
+    canPrintSchedules (Line: 852, Called: 0 times) — True if can print
+    canDeletePrintTemplates (Line: 861, Called: 0 times) — True if can delete templates
+    canEditSetup (Line: 866, Called: 7 times) — True if can edit setup
+    canEditFields (Line: 871, Called: 2 times) — True if can edit fields
+    canEditGlobalFields (Line: 876, Called: 0 times) — True if can edit global fields
+    canEditAnything (Line: 881, Called: 5 times) — True if not viewer
+    canSave (Line: 888, Called: 3 times) — True if can save schedules
+    canGenerateDivision (Line: 893, Called: 0 times) — True if can generate for division
+    canRunGenerator (Line: 897, Called: 1 times) — True if can run generator
+    canPrint (Line: 908, Called: 0 times) — True if can use print
+    canUseCamperLocator (Line: 912, Called: 0 times) — True if can use camper locator
+    canViewDailySchedule (Line: 916, Called: 0 times) — True if can view daily schedule
+    canAddFieldAvailability (Line: 924, Called: 0 times) — True if can add field availability for division
+    canRemoveFieldAvailability (Line: 931, Called: 0 times) — True if can remove field availability
+    hasRoleAtLeast (Line: 938, Called: 0 times) — Compare role hierarchy
+    getEditableDivisions (Line: 949, Called: 21 times) — List of editable division names
+    getUserManagedDivisions (Line: 961, Called: 1 times) — Divisions user manages (subdivisions)
+    getGeneratableDivisions (Line: 968, Called: 0 times) — Divisions user can generate
+    getCurrentRole (Line: 972, Called: 12 times) — Current role string
+    isTeamMember (Line: 976, Called: 2 times) — True if team member
+    isOwner (Line: 980, Called: 6 times) — True if owner
+    isAdmin (Line: 984, Called: 5 times) — True if admin
+    isViewer (Line: 988, Called: 2 times) — True if viewer
+    isScheduler (Line: 992, Called: 0 times) — True if scheduler
+    getSubdivisions (Line: 996, Called: 5 times) — Current camp subdivisions
+    getAllSubdivisions (Line: 1000, Called: 1 times) — All subdivisions (for UI)
+    getCurrentUserInfo (Line: 1004, Called: 1 times) — { name, role, campName, ... }
+    getUserSubdivisionIds (Line: 1013, Called: 1 times) — User's subdivision IDs
+    getUserSubdivisionDetails (Line: 1017, Called: 1 times) — User's subdivision records
+    getUserSubdivisions (Line: 1021, Called: 2 times) — User's subdivision list
+    getSubdivisionForDivision (Line: 1028, Called: 11 times) — Subdivision for a division name
+    isDivisionInUserSubdivisions (Line: 1037, Called: 0 times) — Whether division is in user's subs
+    getDirectDivisionAssignments (Line: 1045, Called: 0 times) — Direct division assignments (scheduler)
+    getUserName (Line: 1049, Called: 1 times) — Current user display name
+    getCampName (Line: 1053, Called: 1 times) — Current camp name
+    getRole (Line: 1057, Called: 12 times) — Alias for getCurrentRole
+    getEditableBunkIds (Line: 1061, Called: 0 times) — Bunk IDs user can edit
+    getWelcomeMessage (Line: 1080, Called: 0 times) — Welcome text for UI
+    getPermissionsText (Line: 1092, Called: 1 times) — Permissions summary text
+    getRoleDisplay (Line: 1140, Called: 0 times) — Role badge text
+    getPermissionsSummary (Line: 1172, Called: 0 times) — Short permissions summary
+    getNextSubdivisionColor (Line: 1198, Called: 1 times) — Next color for new subdivision
+    getRoleDisplayName (Line: 1212, Called: 9 times) — Display name for role
+    getRoleColor (Line: 1222, Called: 12 times) — Color for role badge
+    showPermissionDenied (Line: 1232, Called: 12 times) — Show permission-denied message
+    renderAccessBanner (Line: 1270, Called: 3 times) — Render RBAC banner in DOM
+    canEdit (Line: 1341, Called: 3 times) — Generic can-edit check
+    checkEditAccess (Line: 1345, Called: 0 times) — Throw or warn if no edit access
+    checkSetupAccess (Line: 1356, Called: 10 times) — Check setup permission for action
+    checkDivisionAccess (Line: 1379, Called: 0 times) — Check division permission
+    checkBunkAccess (Line: 1387, Called: 0 times) — Check bunk permission
+    filterEditableBunks (Line: 1395, Called: 0 times) — Filter bunks to editable only
+    filterEditableDivisions (Line: 1403, Called: 0 times) — Filter divisions to editable only
+    filterDivisionsForGeneration (Line: 1415, Called: 1 times) — Divisions user can request for generation
+    debugPrintState (Line: 1903, Called: 0 times) — Log current RBAC state
+
+supabase_permissions.js
+  Language: JavaScript
+  Purpose: RBAC integration for schedule operations. Division/bunk edit
+  permissions, data filtering by user divisions, blocked-cell detection.
+  Requires supabase_client.js.
+
+  Functions: (internal) log, init, refresh from AccessControl; getEditableDivisions,
+  getEditableBunks, canEditDivision, canEditBunk, isBlockedCell, etc.
+
+permissions_guard.js
+  Language: JavaScript
+  Purpose: Guard sensitive actions with permission checks before execution.
+
+  Functions: (wrappers that check AccessControl then run action or show denial)
+
+rbac_init.js
+  Language: JavaScript
+  Purpose: Initialize RBAC (AccessControl) after auth; coordinate with
+  supabase_client and dashboard/Flow.
+
+rbac_integration.js
+  Language: JavaScript
+  Purpose: Hook RBAC into UI (disable buttons, show messages) based on role.
+
+rbac_visual_restrictions.js
+  Language: JavaScript
+  Purpose: Apply visual restrictions (grey out, hide) for viewers/schedulers
+  on divisions they cannot edit.
+
+rbac_diagnostics.js
+  Language: JavaScript
+  Purpose: Diagnostic helpers for RBAC (log state, test permissions).
+
+edit_restrictions.js
+  Language: JavaScript
+  Purpose: Enforce edit restrictions in schedule UI (prevent edits on
+  read-only cells).
+
+--------------------------------------------------------------------------------
+JAVASCRIPT FILES — SUPABASE DATA / SYNC
+--------------------------------------------------------------------------------
+
+supabase_schedules.js
+  Language: JavaScript
+  Purpose: Schedule CRUD and merge. Load/save schedules per date, multi-
+  scheduler merge, UnifiedTimes serialization, version management, local
+  storage sync. Permission-aware error handling and RLS/revocation events.
+
+  Functions: (module pattern) loadScheduleForDate, saveSchedule, mergeSchedules,
+  getLocalSchedule, setLocalSchedule, verifySave, etc.
+
+supabase_sync.js
+  Language: JavaScript
+  Purpose: Realtime sync engine. Supabase subscriptions, debounced auto-save,
+  offline queue (persisted), multi-scheduler sync, hydration flags, reconnect
+  with backoff. Replaces realtime_schedule_sync, multi_scheduler_sync, etc.
+
+  Functions: subscribeToSchedule, unsubscribe, enqueueSave, flushOfflineQueue,
+  setHydrated, etc.
+
+schedule_versions_db.js
+  Language: JavaScript
+  Purpose: Version history for schedules (list versions, load version, save
+  new version). Uses Supabase and AccessControl.
+
+  Functions: getVersions, getVersion, saveVersion, getSupabase, etc.
+
+cloud_sync_helpers.js
+  Language: JavaScript
+  Purpose: Helpers for cloud sync (upload/download, conflict handling).
+
+--------------------------------------------------------------------------------
+JAVASCRIPT FILES — SCHEDULE ORCHESTRATION / LOAD SAVE
+--------------------------------------------------------------------------------
+
+schedule_orchestrator.js
+  Language: JavaScript
+  Purpose: Single source of truth for schedule load/save/delete. Flow: Cloud →
+  localStorage → window globals → UI; save: window → localStorage → Cloud →
+  verify. Dispatches campistry-schedule-loaded, campistry-schedule-saved, etc.
+  Permission-aware retries; listens for permission-revoked.
+
+  Functions: loadSchedule, saveSchedule, deleteSchedule, forceLoadFromCloud,
+  subscribe, unsubscribe, etc.
+
+unified_schedule_system.js
+  Language: JavaScript
+  Purpose: Unified schedule UI and edit system. Renders schedule, handles
+  post-generation edits, field-claim modal, proposal system, division times
+  integration. Replaces scheduler_ui, schedule_version_merger, post_generation_edit_system, etc.
+
+  Functions: (many) renderSchedule, debouncedRender, openEditModal,
+  handleFieldClaim, submitProposal, createBackup, applyDivisionTimes, etc.
+  (99+ function references; core: render, edit, claim, proposal, backup.)
+
+--------------------------------------------------------------------------------
+JAVASCRIPT FILES — SCHEDULER CORE (GENERATION / LOGIC)
+--------------------------------------------------------------------------------
+
+scheduler_core_loader.js
+  Language: JavaScript
+  Purpose: Load and expose scheduler core modules (main, leagues, specialty
+  leagues, utils).
+
+scheduler_core_main.js
+  Language: JavaScript
+  Purpose: Core schedule generation logic (solver, placement, constraints).
+
+scheduler_core_leagues.js
+  Language: JavaScript
+  Purpose: League-based scheduling rules and data structures.
+
+scheduler_core_specialty_leagues.js
+  Language: JavaScript
+  Purpose: Specialty league scheduling logic.
+
+scheduler_core_utils.js
+  Language: JavaScript
+  Purpose: Shared scheduler utilities (time mapping, slot lookup via
+  divisionTimes).
+
+scheduler_logic_fillers.js
+  Language: JavaScript
+  Purpose: Fill-in logic for scheduler (defaults, fallbacks).
+
+scheduler_logic_fillers.js (continued)
+  Functions: (getters/setters and internal helpers for scheduler state)
+
+master_schedule_builder.js
+  Language: JavaScript
+  Purpose: UI and logic for building the daily schedule skeleton (tiles,
+  events, drag-drop, resize). Save/load draft to localStorage.
+
+  Functions:
+    saveDraftToLocalStorage, clearDraftFromLocalStorage, markUnsavedChanges,
+    mapEventNameForOptimizer, showModal, showConfirm, showAlert,
+    getAllLocations, getGroupedLocationOptions, isSwimPoolAlias, findPoolField,
+    init, handleKeyDown, selectTile, deselectAllTiles, deleteTile,
+    renderToolbar, updateToolbarStatus, renderExpandSection, renderPalette,
+    showTileInfo, softenColor, renderGrid, addClickToSelectListeners,
+    renderEventTile, addDropListeners, addResizeListeners, addDragToRepositionListeners,
+    loadDailySkeleton, loadSkeletonToBuilder, parseTimeToMinutes, minutesToTime,
+    setSkeleton.
+
+total_solver_engine.js
+  Language: JavaScript
+  Purpose: Solver engine for schedule generation (constraint satisfaction,
+  optimization). Many internal functions for scoring, placement, backtracking.
+
+--------------------------------------------------------------------------------
+JAVASCRIPT FILES — RAINY DAY / MIDDAY / WEATHER
+--------------------------------------------------------------------------------
+
+rainy_day_manager.js
+  Language: JavaScript
+  Purpose: Rainy-day mode: enable/disable, skeleton switch, preserve morning
+  slots, backup/restore. Cloud sync for rainy day state.
+
+  Functions:
+    scheduleRainyDayCloudSync, loadRainyDayData, saveRainyDaySpecials,
+    saveRainyDayMode, uid, getRainyDaySkeletonName, setRainyDaySkeletonName,
+    getAvailableSkeletons, getSkeletonByName, backupCurrentSkeleton,
+    restorePreRainySkeleton, loadRainyDaySkeleton, isAutoSkeletonSwitchEnabled,
+    setAutoSkeletonSwitch, parseTimeToMinutes, minutesToTime, getCurrentTimeMinutes,
+    setMidDayRainyStartTime, getMidDayRainyStartTime, clearMidDayRainyStartTime,
+    isMidDayModeActive, shouldPreserveSlot, getPreservedSlotIndices,
+    backupPreservedSchedule, restorePreservedSchedule, clearPreservedScheduleBackup,
+    getFieldRainyDayStatus, setFieldRainyDayStatus, getRainyDayAvailableFields,
+    (and more for apply/restore logic).
+
+midday_rain_stacker.js
+  Language: JavaScript
+  Purpose: Mid-day rain start/clear. Stack activities after rain start,
+  compress/distribute time, transition blocks, resource overrides.
+
+  Functions:
+    parseTimeToMinutes, minutesToTime, minutesToISO, roundToNearest, uid,
+    isFixedBlock, isWallBlock, isPinnedEvent, isSchedulableBlock, getFlexRange,
+    parseSkeletonForDivision, calculateEffectiveStart, stackSchedule,
+    compressEarlierActivities, distributeExtraTime, recalculatePositions,
+    rebuildFromTransition, buildRainyDayResourceOverrides, applyResourceOverrides,
+    getSlotEndMin, handleMidDayRainStart, handleMidDayRainClear, expandPrepBlocks,
+    prePlaceMorningAssignments, triggerPostRebuildGeneration, triggerMidDayGeneration,
+    restorePreservedMorningSchedule, showRainClearsModal, executeRainClears.
+
+daily_adjustments.js
+  Language: JavaScript
+  Purpose: Daily adjustments tab: rainy day panel, mid-day rain modal,
+  displaced tiles, optimizer, resource overrides, trips form, bunk overrides.
+  Renders grid, toolbar, palette; load/save daily skeleton.
+
+  Functions: (70+) daShowModal, daShowConfirm, daShowAlert, loadSmartTileHistory,
+  saveSmartTileHistory, isRainyDayActive, isMidDayModeActive, getMidDayStartTime,
+  getPreservedSlotCount, isAutoSkeletonSwitchEnabled, setAutoSkeletonSwitch,
+  getRainyDaySkeletonName, setRainyDaySkeletonName, getAvailableSkeletons,
+  getRainyDayStats, renderRainyDayPanel, bindRainyDayEvents, activateFullDayRainyMode,
+  buildRainyDayResourceOverrides, activateMidDayRainyMode, analyzeActivitiesForMidDayRain,
+  clearActivitiesFromRainStart, showMidDayRainModal, backupPreservedSchedule,
+  switchToRainySkeleton, deactivateRainyDayMode, restorePreRainySkeleton,
+  showRainyDayNotification, promptForReservedFields, addDisplacedTile,
+  clearDisplacedTiles, renderDisplacedTilesPanel, eraseOverlappingTiles,
+  bumpOverlappingTiles, showTileInfo, mapEventNameForOptimizer, renderPalette,
+  renderGrid, renderEventTile, applyConflictHighlighting, addResizeListeners,
+  addDragToRepositionListeners, addDropListeners, addRemoveListeners,
+  selectTile, deselectAllTiles, loadDailySkeleton, saveDailySkeleton,
+  parseTimeToMinutes, minutesToTime, uid, renderToolbar, runOptimizer,
+  renderTripsForm, renderBunkOverridesUI, createChip, renderResourceOverridesUI,
+  createResourceToggleItem, renderOverrideDetailPane, getStyles, getMainHTML,
+  setupSubTabs, setupKeyboardHandler, setupVisibilityHandler, refreshFromCloud,
+  loadCurrentOverrides, init, cleanup.
+
+--------------------------------------------------------------------------------
+JAVASCRIPT FILES — LANDING / DASHBOARD / ME / WELCOME
+--------------------------------------------------------------------------------
+
+landing.js
+  Language: JavaScript
+  Purpose: Landing page logic. Auth modals (sign in, sign up), promo code
+  check, invite detection, redirect after login/signup. getSupabase, openAuthModal,
+  closeAuthModal, openResetModal, closeResetModal, handleLogin, handleSignup,
+  handleResetRequest, handleResetConfirm, updateUIForLoggedOutState,
+  setupAuthListener, (form handlers and redirect logic).
+
+dashboard.js
+  Language: JavaScript
+  Purpose: Dashboard logic. Auth check, load camp profile, welcome message,
+  role badge, edit camp name/address, change password, team/invites, stats,
+  logout. Caches RBAC to sessionStorage for Flow/Me. (IIFE with internal
+  functions for loadProfile, saveCamp, acceptInvite, etc.)
+
+campistry_me.js
+  Language: JavaScript
+  Purpose: Campistry Me (camper view). Load schedule by date, render by
+  bunk/division, read-only. Waits for supabase and auth; uses CampistryDB
+  or window.supabase.
+
+  Functions: (63 references) init, renderSchedule, getClient, getDivisions,
+  loadScheduleForDate, etc.
+
+welcome.js
+  Language: JavaScript
+  Purpose: Welcome/entry logic for app (boot, auth check, redirect).
+
+  Functions: bootApp (async).
+
+trial_guard.js
+  Language: JavaScript
+  Purpose: Trial/plan enforcement. Check trial status, show upgrade or
+  restrict features. Waits for supabase; checks camp/subscription.
+
+--------------------------------------------------------------------------------
+JAVASCRIPT FILES — FLOW TABS (FIELDS, LOCATIONS, LEAGUES, ETC.)
+--------------------------------------------------------------------------------
+
+fields.js
+  Language: JavaScript
+  Purpose: Fields tab. CRUD for fields (activities, sharing, access, time
+  rules, weather). Render sport rules, master lists, detail pane.
+
+  Functions:
+    initFieldsTab, loadData, cleanupDeletedField, propagateFieldRename,
+    validateFieldDivisions, getValidDivisionNames, saveData,
+    renderSportRulesSection, renderMasterLists, masterListItem, renderDetailPane,
+    section, summaryActivities, summarySharing, summaryAccess, summaryTime,
+    summaryWeather, renderActivities, renderSharing, renderAccess, renderTimeRules,
+    renderWeatherSettings, escapeHtml, makeEditable, parseTimeToMinutes, addField.
+
+locations.js
+  Language: JavaScript
+  Purpose: Locations management (add/edit/delete locations for schedule).
+
+  Functions: (CRUD and list helpers for locations)
+
+leagues.js
+  Language: JavaScript
+  Purpose: Leagues configuration (sports/activities per league).
+
+specialty_leagues.js
+  Language: JavaScript
+  Purpose: Specialty leagues configuration.
+
+division_selector.js
+  Language: JavaScript
+  Purpose: Division picker UI (which divisions to show/edit).
+
+division_times_system.js
+  Language: JavaScript
+  Purpose: Division-specific time slots (start/end per division).
+
+  Functions: buildUnifiedTimesFromDivisionTimes, (and other time-building helpers).
+
+division_times_integration.js
+  Language: JavaScript
+  Purpose: Integrate division times with scheduler and UI.
+
+helper.js
+  Language: JavaScript
+  Purpose: Helper tab or shared helpers.
+
+  Functions: initHelperTab.
+
+--------------------------------------------------------------------------------
+JAVASCRIPT FILES — CALENDAR / PRINT / CAMPER LOCATOR / POST-EDIT
+--------------------------------------------------------------------------------
+
+calendar.js
+  Language: JavaScript
+  Purpose: Calendar/date picker for schedule. Load schedule for selected date;
+  uses CampistryDB or window.supabase.
+
+print_center.js
+  Language: JavaScript
+  Purpose: Print Center. Template (header, footer, watermark), division/bunk
+  selection, generate printable HTML, export Excel. RBAC for edit templates.
+
+  Functions:
+    parseTimeToMinutes, minutesToTimeLabel, findFirstSlotForTime, getEntry,
+    formatEntry, naturalSort, escHtml, debounce, fontOptions, formatDisplayDate,
+    getSkeleton, getDivisions, getAvailableDivisions, getAssignments,
+    loadTemplates, saveTemplates, saveCurrentAsTemplate, updateTemplate,
+    deleteTemplate, loadTemplate, canEditTemplates, initPrintCenter, buildMainUI,
+    buildQuickSettings, buildAdvancedSections, bindAll, populateSelectors,
+    getSelectedItems, readDesignValues, renderTemplateDropdown, buildStyledHeader,
+    buildStyledFooter, buildWatermark, cellStyle, timeStyle, headerCellStyle,
+    buildDivisionBlocks, buildLeagueCellHtml, generateDivisionHTML_bunksTop,
+    generateDivisionHTML_timeTop, generateCombinedHTML, generateStyledBunkHTML,
+    generateStyledLocationHTML, liveRefresh, triggerPrint, exportExcel,
+    handleLogoUpload, removeLogo, rebuildQuickBar.
+
+camper_locator.js
+  Language: JavaScript
+  Purpose: Camper locator feature (find camper/group on schedule). Uses
+  CampistryDB or window.supabase.
+
+post_edit_system.js
+  Language: JavaScript
+  Purpose: Post-generation edit flow (notify other schedulers, conflict
+  handling). Uses supabase for notifications.
+
+--------------------------------------------------------------------------------
+JAVASCRIPT FILES — UI / INTEGRATION / UTILITIES
+--------------------------------------------------------------------------------
+
+integration_hooks.js
+  Language: JavaScript
+  Purpose: Hooks for integrating scheduler with UI (events, callbacks).
+
+global_authority.js
+  Language: JavaScript
+  Purpose: Global authority for conflict resolution (field claims, precedence).
+
+global_field_locks.js
+  Language: JavaScript
+  Purpose: Track field locks across divisions to prevent double-booking.
+
+smart_logic_adapter.js
+  Language: JavaScript
+  Purpose: Adapter for smart scheduling logic (canonical names, lock checks).
+  getCanonicalSwimName, (and other adapter helpers).
+
+pinned_activity_preservation.js
+  Language: JavaScript
+  Purpose: Preserve pinned activities across generation/edits.
+
+special_activities.js
+  Language: JavaScript
+  Purpose: Special activities handling (trips, etc.).
+
+subdivision_schedule_manager.js
+  Language: JavaScript
+  Purpose: Manage schedule data per subdivision (filter, merge).
+
+validator.js
+  Language: JavaScript
+  Purpose: Validation helpers (schedule data, forms).
+
+analytics.js
+  Language: JavaScript
+  Purpose: Analytics (events, tracking).
+
+updates.js
+  Language: JavaScript
+  Purpose: In-app updates or changelog UI.
+
+app1.js
+  Language: JavaScript
+  Purpose: App1-specific config or bootstrap (divisions, bunks, etc.).
+
+mobile_touch_drag.js
+  Language: JavaScript
+  Purpose: Touch/drag behavior for mobile schedule grid.
+
+skeleton_sandbox.js
+  Language: JavaScript
+  Purpose: Sandbox for testing skeleton loading/editing.
+
+campistry_diagnostics.js
+  Language: JavaScript
+  Purpose: Diagnostic tools for Campistry (logs, state dumps).
+
+team_subdivisions_ui.js
+  Language: JavaScript
+  Purpose: UI for team subdivisions (manage subdivisions, send invites).
+  Integrates with send-invite-email Edge Function.
+
+--------------------------------------------------------------------------------
+OTHER FILES
+--------------------------------------------------------------------------------
+
+README.md
+  Language: Markdown
+  Purpose: Project readme (setup, run, overview).
+
+elkyChanges.txt
+  Language: Plain text
+  Purpose: Log of Elky’s changes (Supabase loader, Vercel script, locations).
+
+elkyBreakdown.txt
+  Language: Plain text
+  Purpose: This file — project breakdown (files, languages, purposes, functions).
+
+.nojekyll
+  Language: (none)
+  Purpose: Tells GitHub Pages not to process with Jekyll.
+
+START_KIOSK.bat
+  Language: Batch
+  Purpose: Windows batch script to start app (e.g. kiosk/demo).
+
+Campistry_logo.png, Campistry_clean.png, Flow_clean.png, Me_clean.png
+  Language: (image)
+  Purpose: Logos and product images for landing and nav.
+
+supabase/functions/send-invite-email/index.ts
+  Language: TypeScript
+  Purpose: Supabase Edge Function to send invite emails (e.g. via Resend).
+  Uses RESEND_API_KEY from env.
+
+supabase-js@2.js (if present)
+  Language: JavaScript
+  Purpose: Local copy of Supabase JS SDK (optional, for offline).
+
+================================================================================
+END OF ELKY BREAKDOWN
+================================================================================
